@@ -1,38 +1,37 @@
 package sn.ecole221.sunucredit.app;
 
+import sn.ecole221.sunucredit.application.ImportateurFluxCredit;
 import sn.ecole221.sunucredit.domain.entity.DemandeCredit;
-import sn.ecole221.sunucredit.domain.valueobject.DocumentGarantie;
-import sn.ecole221.sunucredit.domain.valueobject.DureeCredit;
-import sn.ecole221.sunucredit.domain.valueobject.IdDemande;
-import sn.ecole221.sunucredit.domain.valueobject.MontantCredit;
 
-import java.math.BigDecimal;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Stream;
 
 public class Main {
 
-    public static void main(String[] args) {
-        DemandeCredit demande = DemandeCredit.creer(
-                new IdDemande("D-001"),
-                new MontantCredit(new BigDecimal("200000")),
-                new DureeCredit(12),
-                List.of(
-                        new DocumentGarantie("Carte grise"),
-                        new DocumentGarantie("Attestation de salaire")
-                )
-        );
+    public static void main(String[] args) throws IOException {
+        ImportateurFluxCredit importateur = new ImportateurFluxCredit();
+        Path cheminFlux = Path.of("src/main/resources/demandes-credit.txt");
 
-        System.out.println("Statut initial : " + demande.statut());
+        try (Stream<String> lignes = Files.lines(cheminFlux)) {
+            List<DemandeCredit> demandesValides = importateur.traiterFlux(lignes);
 
-        demande.demarrerAnalyse();
-        System.out.println("Après analyse : " + demande.statut());
+            System.out.println("Nombre de demandes valides : " + demandesValides.size());
 
-        demande.valider();
-        System.out.println("Après décision : " + demande.statut());
-
-        System.out.println("Montant total avec frais : " + demande.montantTotalAvecFrais() + " FCFA");
-
-        demande.chercherGarantie("Carte grise")
-                .ifPresent(document -> System.out.println("Garantie trouvée : " + document.nom()));
+            demandesValides.forEach(demande ->
+                    System.out.println(
+                            demande.id().valeur()
+                                    + " | "
+                                    + demande.montant().valeur()
+                                    + " FCFA | "
+                                    + demande.duree().nombreDeMois()
+                                    + " mois | "
+                                    + demande.documentsGarantie().size()
+                                    + " garanties"
+                    )
+            );
+        }
     }
 }
